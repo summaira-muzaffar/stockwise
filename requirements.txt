@@ -1,0 +1,10 @@
+# Dependencies for run_improved.py.
+# Versions below are the versions installed in the local test
+# environment where all five packages were verified to import
+# together. The training itself was not re-run here, so these are
+# not pinned to a verified training run.
+numpy
+pandas
+yfinance
+torch
+scikit-learn
