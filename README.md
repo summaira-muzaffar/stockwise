@@ -8,7 +8,7 @@ Preprint: [Enhancing Stock Price Prediction Using a Transformer-Based Generative
 
 ## The honest result, first
 
-The model does not beat a naive persistence forecast, and its directional accuracy is below random guessing. This is reported openly in the paper and here, because it is the finding.
+The model does not beat a naive persistence forecast, and its directional accuracy is below random guessing. This is reported openly here, because it is the finding.
 
 Seed 42, on a clean chronological test set of 491 days:
 
@@ -47,21 +47,9 @@ The full run trains 3 seeds x 30 epochs and takes a while on CPU. `stockwise_imp
 
 ## Files
 
-- `run_improved.py`: the experiment script, the improved model the paper reports
+- `run_improved.py`: the experiment script, the improved model
 - `stockwise_improved_experiment.ipynb`: the same experiment as a notebook
-- `stockwise_paper.tex`, `references.bib`: the paper source, 12 references
-- `stockwise_paper.pdf`: the compiled paper
-- `figures/`: the six paper figures (ArchDiagram, results_barchart, predictvsactual, reovertime, redist, highvslow), all from the improved run
 - `predictions_improved.csv`: seed 42 test predictions, 491 rows (actual and predicted price, actual and predicted log return)
-
-To compile the paper, put `stockwise_paper.tex`, `references.bib`, and the six figures from `figures/` in one folder, then run:
-
-```
-pdflatex stockwise_paper.tex
-bibtex stockwise_paper
-pdflatex stockwise_paper.tex
-pdflatex stockwise_paper.tex
-```
 
 ## License
 
