@@ -1,55 +1,111 @@
 # Stockwise: Stock Price Prediction with PatchTST-GAN
 
-Stockwise is a PatchTST-GAN model for next-day forecasting of Apple (AAPL) stock. It replaces the convolution-based generator of the Attentive TCN-GAN framework with a transformer-based PatchTST generator, keeping the same dataset, preprocessing pipeline, and training strategy, so the comparison with the baseline is a single controlled change.
+By Summaira Muzaffar.
 
-Author: Summaira Muzaffar
+## What it does
+
+Stockwise predicts the next day price move of Apple stock (AAPL).
+
+- It uses a PatchTST-GAN model.
+- PatchTST is a transformer model that reads a time series in patches.
+- A GAN is two models that train against each other: one makes predictions, the other judges them.
+- It replaces the convolution based generator of the Attentive TCN-GAN method with a transformer based PatchTST generator.
+- Everything else stays the same: same data, same cleaning steps, same training plan.
+- That makes the comparison a single controlled change.
 
 Preprint: [Enhancing Stock Price Prediction Using a Transformer-Based Generative Adversarial Network (PatchTST-GAN), SSRN, 2026](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7779758). Note: the preprint was submitted on 3 December 2026 and is under SSRN staff review, so the link is not live yet.
 
 ## The honest result, first
 
-The model does not beat a naive persistence forecast, and its directional accuracy is below random guessing. This is reported openly here, because it is the finding.
+The model does not beat a simple persistence forecast.
 
-Seed 42, on a clean chronological test set of 491 days:
+- Persistence means predicting that tomorrow's price is the same as today's price.
+- The model's directional accuracy is below random guessing.
+- This is reported openly here, because it is the finding.
+- The model should not be used on its own for trading decisions.
 
-- PatchTST-GAN price MAE 2.95, RMSE 3.77, directional accuracy 45.82%
-- Persistence (predict yesterday's price) MAE 1.88, RMSE 2.54
+## Results
 
-Mean over three seeds (42, 1, 7): MAE 2.99 +- 0.15, RMSE 3.77 +- 0.16, directional accuracy 46.37%.
+Test set: 491 days, in date order, seed 42.
 
-Regime breakdown, seed 42: high-volatility days MAE 4.63, low-volatility days MAE 2.39.
+| Model | Price MAE | Price RMSE | Directional accuracy |
+|---|---|---|---|
+| PatchTST-GAN, seed 42 | 2.95 | 3.77 | 45.82% |
+| Persistence (yesterday's price) | 1.88 | 2.54 | n/a |
 
-The model does reach lower error than the values reported for the Attentive TCN-GAN baseline (MAE 5.16, RMSE 7.69), but the baseline code was not available to re-run, so that comparison uses reported values and is not a same-run comparison. Directional accuracy is the true forecasting definition: the share of test days on which the sign of the predicted next-day move matches the sign of the actual next-day move. The model should not be used on its own for trading decisions.
+Mean over three seeds (42, 1, 7):
+
+- MAE 2.99, plus or minus 0.15.
+- RMSE 3.77, plus or minus 0.16.
+- Directional accuracy 46.37%.
+
+More detail, seed 42:
+
+- High volatility days: MAE 4.63.
+- Low volatility days: MAE 2.39.
+- Directional accuracy means the share of test days where the sign of the predicted move matches the sign of the actual move.
+
+One more comparison:
+
+- The model has lower error than the values reported for the Attentive TCN-GAN baseline (MAE 5.16, RMSE 7.69).
+- But the baseline code was not available to re-run.
+- So that comparison uses reported values, not a same run comparison.
 
 ## Data
 
-Apple (AAPL) daily data from Yahoo Finance, 1 January 2015 to 31 December 2024 (Open, High, Low, Close, Volume). The model predicts the next-day log return of Close. Inputs are the 60-day window of log returns of all five series, standardised with a z-score fit on the training split only. The target is the next-day log return of Close, also standardised, fit on training returns only. The split is chronological, 80% train and 20% test, giving 1,963 train samples and 491 test samples. No test data is used in training, and scalers are fit on training data only.
+- Apple (AAPL) daily data from Yahoo Finance, 1 January 2015 to 31 December 2024.
+- Fields: Open, High, Low, Close, Volume.
+- The model predicts the next day log return of Close.
+- A log return is the change in price measured on a log scale.
+- Inputs: the 60 day window of log returns of all five series.
+- Values are standardised with a z-score fit on the training split only.
+- A z-score rescales values so they have mean 0 and spread 1.
+- Split is in date order: 80% train, 20% test.
+- That gives 1,963 train samples and 491 test samples.
+- No test data is used in training.
+- The scalers are fit on training data only.
 
 ## Model
 
-PatchTST generator: patch length 10, stride 5, d_model 128, 4 attention heads, 2 transformer layers, dim_feedforward 256, dropout 0.1. Discriminator: Linear(1, 64), LeakyReLU(0.2), Linear(64, 1), Sigmoid. Generator loss is the adversarial loss plus lambda times MSE, with lambda 1.0. Adam, learning rate 1e-4, batch size 32, 30 epochs. Training runs once per seed, on the training split only, on CPU.
+- PatchTST generator: patch length 10, stride 5, d_model 128, 4 attention heads, 2 transformer layers, dim_feedforward 256, dropout 0.1.
+- Discriminator: Linear(1, 64), LeakyReLU(0.2), Linear(64, 1), Sigmoid.
+- Generator loss is the adversarial loss plus lambda times MSE, with lambda 1.0.
+- MSE is mean squared error, the average squared gap between prediction and truth.
+- Adam optimiser, learning rate 1e-4, batch size 32, 30 epochs.
+- Training runs once per seed, on the training split only, on CPU.
 
-## How to run
+## How to run it
 
 Install the dependencies:
 
-```
+```bash
 pip install -r requirements.txt
 ```
 
-Then run the experiment. It downloads AAPL data with yfinance, trains three seeds (42, 1, 7), prints the per-seed and mean results, and writes `predictions_improved.csv` for seed 42:
+Then run the experiment:
 
-```
+```bash
 python run_improved.py
 ```
 
-The full run trains 3 seeds x 30 epochs and takes a while on CPU. `stockwise_improved_experiment.ipynb` is the same experiment as a notebook.
+What it does:
+
+- Downloads AAPL data with yfinance.
+- Trains three seeds (42, 1, 7).
+- Prints the per seed and mean results.
+- Writes `predictions_improved.csv` for seed 42.
+
+The full run trains 3 seeds times 30 epochs, and takes a while on CPU.
+
+`stockwise_improved_experiment.ipynb` is the same experiment as a notebook.
 
 ## Files
 
-- `run_improved.py`: the experiment script, the improved model
-- `stockwise_improved_experiment.ipynb`: the same experiment as a notebook
-- `predictions_improved.csv`: seed 42 test predictions, 491 rows (actual and predicted price, actual and predicted log return)
+| File | Job |
+|---|---|
+| `run_improved.py` | The experiment script, the improved model |
+| `stockwise_improved_experiment.ipynb` | The same experiment as a notebook |
+| `predictions_improved.csv` | Seed 42 test predictions, 491 rows (actual and predicted price, actual and predicted log return) |
 
 ## License
 
