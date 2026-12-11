@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="760" viewBox="0 0 880 760" role="img" aria-labelledby="title desc">
+  <title id="title">Stockwise architecture</title>
+  <desc id="desc">PatchTST-GAN stock price prediction for AAPL. Yahoo Finance data is prepared in 60-day windows, a PatchTST generator predicts the next-day log return, a discriminator judges real against predicted values, training runs in run_improved.py, and the outputs are predictions and honest evaluation results.</desc>
+  <style>
+    * { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 2px; fill: #2563eb; }
+    .h1 { font-size: 26px; font-weight: 700; fill: #0f172a; }
+    .sub { font-size: 14px; fill: #64748b; }
+    .stage { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; fill: #475569; }
+    .boxTitle { font-size: 16px; font-weight: 700; fill: #0f172a; }
+    .boxSub { font-size: 13px; fill: #475569; }
+    .boxFile { font-size: 13px; font-weight: 700; fill: #2563eb; }
+    .resultTitle { font-size: 15px; font-weight: 700; fill: #ffffff; }
+    .resultSub { font-size: 13px; fill: #cbd5e1; }
+    .march { stroke-dasharray: 7 7; animation: march 1.4s linear infinite; }
+    @keyframes march { to { stroke-dashoffset: -14; } }
+    .halo { animation: halo 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes halo { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
+    @media (prefers-reduced-motion: reduce) { .march, .halo { animation: none; } }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+  <rect width="880" height="760" fill="#ffffff"/>
+  <rect x="20" y="20" width="840" height="720" rx="20" fill="#ffffff" stroke="#e2e8f0"/>
+  <text class="eyebrow" x="44" y="52">STOCKWISE</text>
+  <text class="h1" x="44" y="82">How Stockwise predicts AAPL prices</text>
+  <text class="sub" x="44" y="106">PatchTST-GAN stock price prediction. Read left to right, then top to bottom.</text>
+  <text class="stage" x="44" y="138">01  INPUT DATA</text>
+  <g>
+    <rect x="44" y="150" width="248" height="118" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+    <rect x="44" y="150" width="248" height="6" rx="3" fill="#64748b"/>
+    <circle cx="66" cy="184" r="7" fill="#64748b"/>
+    <text class="boxTitle" x="84" y="189">Yahoo Finance</text>
+    <text class="boxSub" x="66" y="214">AAPL daily prices,</text>
+    <text class="boxSub" x="66" y="234">2015 to 2024</text>
+    <text class="boxSub" x="66" y="254">Open, high, low, close, volume</text>
+  </g>
+  <g>
+    <rect x="316" y="150" width="248" height="118" rx="14" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="316" y="150" width="248" height="6" rx="3" fill="#2563eb"/>
+    <circle cx="338" cy="184" r="7" fill="#2563eb"/>
+    <text class="boxTitle" x="356" y="189">60-day windows</text>
+    <text class="boxSub" x="338" y="214">Log returns from the</text>
+    <text class="boxSub" x="338" y="234">past 60 trading days</text>
+    <text class="boxSub" x="338" y="254">Patch length 10, stride 5</text>
+  </g>
+  <g>
+    <rect x="588" y="150" width="248" height="118" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+    <rect x="588" y="150" width="248" height="6" rx="3" fill="#64748b"/>
+    <circle cx="610" cy="184" r="7" fill="#64748b"/>
+    <text class="boxTitle" x="628" y="189">Standardise</text>
+    <text class="boxSub" x="610" y="214">Z-score scaling, using</text>
+    <text class="boxSub" x="610" y="234">training data only</text>
+    <text class="boxSub" x="610" y="254">90 percent train, 10 percent test</text>
+  </g>
+  <path class="march" d="M 168 268 V 290 H 316 V 306" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <path class="march" d="M 440 268 V 306" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <path class="march" d="M 712 268 V 306" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <circle r="4.5" fill="#2563eb"><animateMotion dur="3s" repeatCount="indefinite" path="M 440 268 V 306"/></circle>
+  <circle r="4" fill="#64748b"><animateMotion dur="3s" begin="0.8s" repeatCount="indefinite" path="M 168 268 V 290 H 316 V 306"/></circle>
+  <circle r="4" fill="#64748b"><animateMotion dur="3s" begin="1.4s" repeatCount="indefinite" path="M 712 268 V 306"/></circle>
+  <text class="stage" x="44" y="336">02  MODEL</text>
+  <rect class="halo" x="36" y="348" width="540" height="132" rx="18" fill="none" stroke="#2563eb" stroke-width="3"/>
+  <g>
+    <rect x="44" y="356" width="524" height="116" rx="14" fill="#eff6ff" stroke="#2563eb"/>
+    <circle cx="66" cy="390" r="7" fill="#2563eb"/>
+    <text class="boxTitle" x="84" y="395">PatchTST generator  (key model)</text>
+    <text class="boxSub" x="66" y="420">Reads each 60-day window in patches</text>
+    <text class="boxSub" x="66" y="440">3 layers, d_model 128, 4 attention heads</text>
+    <text class="boxSub" x="66" y="460">Predicts the next-day log return for AAPL</text>
+  </g>
+  <g>
+    <rect x="588" y="356" width="248" height="116" rx="14" fill="#f0fdf4" stroke="#86efac"/>
+    <circle cx="610" cy="390" r="7" fill="#15803d"/>
+    <text class="boxTitle" x="628" y="395">Discriminator</text>
+    <text class="boxSub" x="610" y="420">Judges real against</text>
+    <text class="boxSub" x="610" y="440">predicted values</text>
+    <text class="boxSub" x="610" y="460">Pushes the generator to improve</text>
+  </g>
+  <path class="march" d="M 568 414 H 588" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <path class="march" d="M 306 472 V 496" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <circle r="4.5" fill="#2563eb"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 306 472 V 496"/></circle>
+  <text class="stage" x="44" y="526">03  TRAIN, CHECK AND SAVE</text>
+  <g>
+    <rect x="44" y="538" width="248" height="118" rx="14" fill="#fff7ed" stroke="#fdba74"/>
+    <circle cx="66" cy="572" r="7" fill="#ea580c"/>
+    <text class="boxTitle" x="84" y="577">Train</text>
+    <text class="boxFile" x="66" y="602">run_improved.py</text>
+    <text class="boxSub" x="66" y="622">Seeds 42, 1 and 7</text>
+    <text class="boxSub" x="66" y="642">30 epochs, CPU, best seed 42</text>
+  </g>
+  <g>
+    <rect x="316" y="538" width="248" height="118" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+    <circle cx="338" cy="572" r="7" fill="#475569"/>
+    <text class="boxTitle" x="356" y="577">Evaluate</text>
+    <text class="boxSub" x="338" y="602">Compare with persistence:</text>
+    <text class="boxSub" x="338" y="622">repeat yesterday's price</text>
+    <text class="boxSub" x="338" y="642">MAE, RMSE and direction</text>
+  </g>
+  <g>
+    <rect x="588" y="538" width="248" height="118" rx="14" fill="#f0fdf4" stroke="#86efac"/>
+    <circle cx="610" cy="572" r="7" fill="#15803d"/>
+    <text class="boxTitle" x="628" y="577">Output</text>
+    <text class="boxFile" x="610" y="602">predictions_improved.csv</text>
+    <text class="boxSub" x="610" y="622">491 test rows, best seed</text>
+    <text class="boxSub" x="610" y="642">Notebook and plots in showcase</text>
+  </g>
+  <path class="march" d="M 292 597 H 316" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <path class="march" d="M 564 597 H 588" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <circle r="4" fill="#ea580c"><animateMotion dur="2.4s" repeatCount="indefinite" path="M 292 597 H 316"/></circle>
+  <circle r="4" fill="#15803d"><animateMotion dur="2.4s" begin="0.7s" repeatCount="indefinite" path="M 564 597 H 588"/></circle>
+  <rect x="44" y="672" width="792" height="52" rx="12" fill="#0f172a"/>
+  <rect x="44" y="672" width="6" height="52" fill="#ea580c"/>
+  <text class="resultTitle" x="66" y="694">Honest result: MAE 2.95  |  RMSE 3.77  |  Directional accuracy 45.82%</text>
+  <text class="resultSub" x="66" y="714">Persistence baseline: MAE 1.88. The model does not beat persistence, so use it to learn, not to trade.</text>
+</svg>
