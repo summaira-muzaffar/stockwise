@@ -57,7 +57,7 @@
     <text class="boxTitle" x="628" y="189">Standardise</text>
     <text class="boxSub" x="610" y="214">Z-score scaling, using</text>
     <text class="boxSub" x="610" y="234">training data only</text>
-    <text class="boxSub" x="610" y="254">90 percent train, 10 percent test</text>
+    <text class="boxSub" x="610" y="254">80 percent train, 20 percent test</text>
   </g>
   <path class="march" d="M 168 268 V 290 H 316 V 306" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
   <path class="march" d="M 440 268 V 306" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
@@ -72,7 +72,7 @@
     <circle cx="66" cy="390" r="7" fill="#2563eb"/>
     <text class="boxTitle" x="84" y="395">PatchTST generator  (key model)</text>
     <text class="boxSub" x="66" y="420">Reads each 60-day window in patches</text>
-    <text class="boxSub" x="66" y="440">3 layers, d_model 128, 4 attention heads</text>
+    <text class="boxSub" x="66" y="440">2 transformer layers, d_model 128, 4 attention heads</text>
     <text class="boxSub" x="66" y="460">Predicts the next-day log return for AAPL</text>
   </g>
   <g>
@@ -109,7 +109,7 @@
     <text class="boxTitle" x="628" y="577">Output</text>
     <text class="boxFile" x="610" y="602">predictions_improved.csv</text>
     <text class="boxSub" x="610" y="622">491 test rows, best seed</text>
-    <text class="boxSub" x="610" y="642">Notebook and plots in showcase</text>
+    <text class="boxSub" x="610" y="642">Actual and predicted prices</text>
   </g>
   <path class="march" d="M 292 597 H 316" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
   <path class="march" d="M 564 597 H 588" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
