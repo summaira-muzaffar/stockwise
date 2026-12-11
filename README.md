@@ -15,7 +15,19 @@ Stockwise predicts the next day price move of Apple stock (AAPL).
 
 Preprint: [Enhancing Stock Price Prediction Using a Transformer-Based Generative Adversarial Network (PatchTST-GAN), Zenodo, 2026](https://doi.org/10.5281/zenodo.24922234). DOI: 10.5281/zenodo.24922234.
 
-## The honest result, first
+## How it works
+
+![Architecture](architecture.svg)
+
+- Daily Apple (AAPL) prices come from Yahoo Finance, 2015 to 2024.
+- Prices become log returns, the day to day change on a log scale.
+- Each input is the past 60 trading days in one window.
+- The PatchTST generator reads the window in patches and predicts the next day log return.
+- The discriminator judges real against predicted values, and that check helps the generator improve.
+- Training in run_improved.py runs three seeds, 42, 1 and 7, and the best result, seed 42, is saved in predictions_improved.csv.
+- The predictions are then compared with persistence, which simply repeats yesterday's price.
+
+  ## The honest result, first
 
 The model does not beat a simple persistence forecast.
 
