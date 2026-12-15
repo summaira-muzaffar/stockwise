@@ -13,7 +13,7 @@ Stockwise predicts the next day price move of Apple stock (AAPL).
 - Everything else stays the same: same data, same cleaning steps, same training plan.
 - That makes the comparison a single controlled change.
 
-Preprint: [Enhancing Stock Price Prediction Using a Transformer-Based Generative Adversarial Network (PatchTST-GAN), Zenodo, 2026](https://doi.org/10.5281/zenodo.24922234). DOI: 10.5281/zenodo.24922234.
+Preprint: [Enhancing Stock Price Prediction Using a Transformer-Based Generative Adversarial Network (PatchTST-GAN), Zenodo, 2026](https://doi.org/10.5281/zenodo.24922234). DOI: 10.5281/zenodo.24922234 (also on [SSRN](https://ssrn.com/abstract=7779758)).
 
 ## How it works
 
