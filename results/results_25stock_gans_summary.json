@@ -1,0 +1,14 @@
+{
+  "PatchTST-GAN": {
+    "mae_ret_mean": 0.015557993131891434,
+    "mae_ret_std_across_stocks": 0.005117289023259321,
+    "da_mean": 48.56211812627291,
+    "n_stocks": 25
+  },
+  "TCN-GAN": {
+    "mae_ret_mean": 0.01091529745941361,
+    "mae_ret_std_across_stocks": 0.0036771167999833636,
+    "da_mean": 50.60692464358451,
+    "n_stocks": 25
+  }
+}

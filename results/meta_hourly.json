@@ -1,0 +1,26 @@
+[
+  {
+    "horizon": "next_hour",
+    "n_bars": 5069,
+    "n_samples": 3854,
+    "n_train": 3083,
+    "n_test": 771,
+    "excluded_origins": 1155,
+    "first_origin": "2024-02-13 13:30:00-05:00",
+    "last_origin": "2026-12-29 14:30:00-05:00",
+    "test_first_origin": "2026-05-22 14:30:00-04:00",
+    "persistence_mae_ret": 0.002844549760832098
+  },
+  {
+    "horizon": "next_day",
+    "n_bars": 5069,
+    "n_samples": 4458,
+    "n_train": 3566,
+    "n_test": 892,
+    "excluded_origins": 551,
+    "first_origin": "2024-02-13 13:30:00-05:00",
+    "last_origin": "2026-12-28 15:30:00-05:00",
+    "test_first_origin": "2026-05-22 09:30:00-04:00",
+    "persistence_mae_ret": 0.012467000520705944
+  }
+]

@@ -1,0 +1,123 @@
+{
+  "Persistence seed vs persistence": {
+    "mae_ret": 0.010050742458987726,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": NaN,
+    "wilcoxon_p": NaN
+  },
+  "LinearRidge seed vs persistence": {
+    "mae_ret": 0.011473873166849466,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": 1.2987774774128353e-06,
+    "wilcoxon_p": 5.346083618588801e-07
+  },
+  "XGBoost seed vs persistence": {
+    "mae_ret": 0.010405122980211064,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": 0.04832333447026112,
+    "wilcoxon_p": 0.043283877967491835
+  },
+  "LSTM seed42 vs persistence": {
+    "mae_ret": 0.01078860394397807,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": 8.840269781803938e-05,
+    "wilcoxon_p": 0.0022283000487540775
+  },
+  "PatchTST-GAN seed42 vs persistence": {
+    "mae_ret": 0.015033155687061638,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": 1.12241410162065e-23,
+    "wilcoxon_p": 3.8038683834615663e-22
+  },
+  "TCN-GAN seed42 vs persistence": {
+    "mae_ret": 0.010197853536035065,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": 0.0743307479767295,
+    "wilcoxon_p": 0.07533913915730023
+  },
+  "PatchTST-GAN seed1 vs persistence": {
+    "mae_ret": 0.01497455145347968,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": 8.445944440609866e-25,
+    "wilcoxon_p": 5.1082804079317735e-22
+  },
+  "TCN-GAN seed1 vs persistence": {
+    "mae_ret": 0.009962475562683258,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": 0.28542053613484936,
+    "wilcoxon_p": 0.19592046699565857
+  },
+  "PatchTST-GAN seed7 vs persistence": {
+    "mae_ret": 0.01730085609815404,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": 3.932243532798484e-38,
+    "wilcoxon_p": 1.3159278192824193e-32
+  },
+  "TCN-GAN seed7 vs persistence": {
+    "mae_ret": 0.010096538834965026,
+    "persistence_mae_ret": 0.010050742458987726,
+    "paired_t_p": 0.6010158752963141,
+    "wilcoxon_p": 0.4995214049888177
+  },
+  "backtest_AAPL_PatchTST42": {
+    "strategy_total_return": -0.1471007942194863,
+    "buy_hold_total_return": 0.8747391263136848,
+    "strategy_sharpe": -0.6568162893163874,
+    "buy_hold_sharpe": 1.5183356794808633,
+    "n_trades": 258,
+    "cost_bps_per_change": 10,
+    "days": 491
+  },
+  "test_first_half": {
+    "days": 245,
+    "patchtst42_mae_price": 2.7259859132804314,
+    "persistence_mae_price": 1.6591540278220653
+  },
+  "test_second_half": {
+    "days": 246,
+    "patchtst42_mae_price": 2.852598135503483,
+    "persistence_mae_price": 2.101320096147736
+  },
+  "PatchTST-GAN seed42 vs TCN-GAN seed42": {
+    "patch_mae_ret": 0.015033155695420278,
+    "tcn_mae_ret": 0.01019785353578766,
+    "paired_t_p": 1.4561646325705481e-22,
+    "wilcoxon_p": 2.8402779222624886e-20
+  },
+  "PatchTST-GAN seed1 vs TCN-GAN seed1": {
+    "patch_mae_ret": 0.014974551445147796,
+    "tcn_mae_ret": 0.009962475565010882,
+    "paired_t_p": 2.6486414848490768e-25,
+    "wilcoxon_p": 7.524769971182054e-23
+  },
+  "PatchTST-GAN seed7 vs TCN-GAN seed7": {
+    "patch_mae_ret": 0.017300856101846146,
+    "tcn_mae_ret": 0.01009653883442613,
+    "paired_t_p": 1.5337656620344403e-37,
+    "wilcoxon_p": 1.770317371911037e-32
+  },
+  "PatchTST-GAN seed42 pooled 25 stocks vs persistence": {
+    "mae_ret": 0.015557993134084163,
+    "persistence_mae_ret": 0.010790459071753966,
+    "paired_t_stat": 48.42038657175314,
+    "paired_t_p": 0.0,
+    "wilcoxon_p": 0.0,
+    "n_stock_days": 12275
+  },
+  "TCN-GAN seed42 pooled 25 stocks vs persistence": {
+    "mae_ret": 0.010915297459393172,
+    "persistence_mae_ret": 0.010790459071753966,
+    "paired_t_stat": 5.994694940716871,
+    "paired_t_p": 2.09593424822854e-09,
+    "wilcoxon_p": 4.116119450644425e-10,
+    "n_stock_days": 12275
+  },
+  "PatchTST-GAN vs TCN-GAN seed42 pooled 25 stocks": {
+    "patch_mae_ret": 0.015557993134084163,
+    "tcn_mae_ret": 0.010915297459393172,
+    "paired_t_stat": 46.476664956404164,
+    "paired_t_p": 0.0,
+    "wilcoxon_p": 0.0,
+    "n_stock_days": 12275
+  }
+}
