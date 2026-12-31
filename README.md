@@ -97,7 +97,7 @@ One chronological split, no walk-forward evaluation; non-AAPL daily
 GANs use one seed; Yahoo Finance data only; hourly results use the cached 2024-02-01 to 2026-12-29 file; unconditional discriminator in the main model.
 
 ## Path B fair-protocol update (31 Dec 2026)
-Primary AAPL protocol: sub-train 1,768, validation 196, test 491; early stopping patience 5. Persistence MAE 1.883 USD; XGBoost 1.887±0.010; LSTM 1.891±0.011; modified TCN-GAN 1.911±0.012; faithful PatchTST-GAN 1.910±0.014; inspired GAN 1.996±0.098. Always-up DA 56.01%; faithful DA 52.06%, no directional skill claimed. Earlier 1.88 TCN claim withdrawn. Commit: <PENDING: will be set after push>. Zenodo DOI: <PENDING: Zenodo DOI> (Zenodo archive pending).
+Primary AAPL protocol: sub-train 1,768, validation 196, test 491; early stopping patience 5. Persistence MAE 1.883 USD; XGBoost 1.887±0.010; LSTM 1.891±0.011; modified TCN-GAN 1.911±0.012; faithful PatchTST-GAN 1.910±0.014; inspired GAN 1.996±0.098. Always-up DA 56.01%; faithful DA 52.06%, no directional skill claimed. Earlier 1.88 TCN claim withdrawn. Commit: 1838a0de45e5beaa29a77ab431905f2905fedd8b. Zenodo DOI: <PENDING: Zenodo DOI> (Zenodo archive pending).
 Manifest (every table/figure -> result file -> run command):
 - Table I (protocol) -> manuscript/main.tex -> n/a (protocol statement)
 - Table II (per-seed AAPL) -> results/pathB/pathB_results.csv -> python run_pathB.py
