@@ -1,0 +1,461 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{url}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage[colorlinks=true, linkcolor=black, citecolor=blue, urlcolor=blue]{hyperref}
+
+\title{PatchTST-Style GANs for Stock Return Forecasting: A Controlled Negative Result Against a Modified TCN-GAN and Persistence}
+\author{\IEEEauthorblockN{Summaira Muzaffar}
+\IEEEauthorblockA{summairamuzaffar1@gmail.com}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This paper reports a controlled negative result for PatchTST-style generators inside a generative adversarial network (GAN) for next-day stock return forecasting. All models use 60-day windows of standardised OHLCV log returns and predict the next trading day's Close log return. Under a fair validation protocol on AAPL (491 test days, five seeds; last 10\% of the training portion used for early stopping), no GAN tested beats persistence on price MAE (USD): persistence 1.883, XGBoost $1.887\pm0.010$, LSTM $1.891\pm0.011$, modified TCN-GAN $1.911\pm0.012$, faithful PatchTST-GAN $1.910\pm0.014$, and PatchTST-inspired GAN $1.996\pm0.098$. Per-seed Diebold--Mariano tests show the modified TCN-GAN is significantly worse than persistence at 5/5 seeds ($q<0.05$); the faithful model is worse on point estimate at 5/5 seeds but not significantly worse after Benjamini--Hochberg correction (0/5), ties the TCN-GAN (0/5 significant), and the inspired model is significantly worse at 4/5 seeds. Faithful directional accuracy (52.06\%) is below the always-up base rate (56.01\%) and not significantly above 50\% at any seed; TCN-GAN directional accuracy is 43.6--45.4\%, consistent with a near-constant negative predictor. No directional skill is claimed. Ablations rule out missing positional encoding, missing RevIN, and discriminator design as sole causes. MSE-only faithful training ties its GAN version (DM 0/5 significant), so the scalar discriminator appears inactive for the faithful model under early stopping; for the TCN there is no systematic adversarial effect. Fixed-epoch GAN training is seed-sensitive (SD 0.11 USD across five seeds); early stopping stabilises it (SD 0.012 USD) without beating persistence. An earlier TCN-GAN claim of 1.88 USD matching persistence is withdrawn: it came from a mislabelled AAPL series and a three-seed draw. The 25-stock results cover the inspired model at seed 42 only; the faithful model is evaluated on AAPL only. No claim is made about PatchTST or GANs in general.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Stock Return Forecasting, Time Series, Generative Adversarial Networks, Transformers, PatchTST, Negative Result
+\end{IEEEkeywords}
+
+\section{Introduction}
+Stock return forecasting is a central problem in finance, and a hard
+one: daily returns are noisy, heavy-tailed and close to unpredictable
+from past prices alone. Statistical models such as ARIMA
+\cite{box2015time} and GARCH \cite{bollerslev1986generalized,engle1982}
+are transparent but rest on linearity and stability assumptions that
+financial data routinely violate. Machine learning and recurrent
+models, in particular LSTM networks \cite{hochreiter1997lstm}, learn
+nonlinear sequential structure directly, and Fischer and Krauss
+\cite{fischer2018lstm} showed that LSTM directional forecasts of
+S\&P~500 stocks earned positive returns before costs in 1992--2015,
+with the advantage fading after 2010. Temporal convolutional networks
+(TCN) \cite{bai2018tcn} replace recurrence with dilated causal
+convolutions. Generative adversarial networks (GANs)
+\cite{goodfellow2014gan} add a discriminator that judges whether a
+prediction looks like a real return; Zhou et al. \cite{zhou2018gan}
+applied a GAN to high-frequency stock prediction, and Liu et al.
+\cite{liu2025atcgan} combined an attentive TCN generator with a
+convolutional discriminator (ATCGAN). Transformers
+\cite{vaswani2017attention} model long-range dependencies by
+self-attention, and PatchTST \cite{nie2023patchtst} adapts them to
+time series by patching each channel independently and sharing
+weights across channels. As of December 2026, our literature search
+found no published study that places a PatchTST-style generator
+inside a GAN for stock return forecasting; we state this as a search
+result, not as a proof of absence.
+
+This paper asks a narrow question: does replacing the TCN generator of an attentive TCN-GAN with a PatchTST-inspired or faithful PatchTST generator improve next-day return forecasting when preprocessing, split, target, discriminator, loss weight and validation protocol are held fixed? The answer is negative. Under fair early stopping, neither GAN beats persistence on AAPL; the faithful model ties the modified TCN-GAN on MAE but remains worse than persistence on point estimate and below the always-up directional base rate. The inspired model fails more decisively. Ablations and MSE-only controls localise the failure and show that the scalar discriminator contributes no systematic benefit under early stopping.
+
+Code, prediction files and result tables are available at
+\url{https://github.com/summaira-muzaffar/stockwise}.
+
+\section{Related Work}
+ARIMA \cite{box2015time} models a series as a linear function of its
+past values and errors after differencing; GARCH
+\cite{bollerslev1986generalized} builds on Engle's ARCH model
+\cite{engle1982} to capture volatility clustering. Both degrade when
+relationships shift. LSTM networks \cite{hochreiter1997lstm} became
+the standard deep baseline for return direction
+\cite{fischer2018lstm}; more recent work combines them with sentiment
+features \cite{chaudhary2025lstm}. TCNs \cite{bai2018tcn} offer
+parallel training and stable gradients through dilated causal
+convolutions, and attention pooling lets the model weight informative
+time steps. GANs \cite{goodfellow2014gan} train a generator against a
+discriminator; conditional GANs \cite{mirza2014conditional} give the
+discriminator the conditioning input as well. Liu et al.
+\cite{liu2025atcgan} report large MAE reductions for ATCGAN against
+ARIMA and GRU baselines on their data; those numbers are not
+comparable with ours because the data, target and split differ, so we
+retrain a modified version of their architecture in our pipeline
+instead of quoting their results. PatchTST \cite{nie2023patchtst}
+patches each channel independently, shares weights across channels,
+and uses reversible instance normalisation (RevIN)
+\cite{kim2022revin}; our main generator differs from that design in
+channel handling, and Section~\ref{sec:ablations} tests a faithful
+variant separately.
+
+\section{Data and Preprocessing}
+Daily OHLCV bars for 25 large-cap US stocks (AAPL, MSFT, GOOGL,
+AMZN, META, NVDA, JPM, BAC, V, MA, UNH, JNJ, PG, HD, XOM, CVX, WMT,
+DIS, NFLX, CRM, ADBE, PEP, KO, MRK, COST) were downloaded from Yahoo
+Finance with \texttt{yfinance} (auto-adjusted, 2015-01-02 to
+2024-12-31, 2,516 bars per stock). AAPL is the main experiment; the
+25-stock run tests generality. Features are log returns
+$\log(x_t/x_{t-1})$ of all five fields. For Volume this is the log
+ratio of consecutive volumes; no daily volume in the data is zero,
+so no smoothing constant is needed. Inputs are 60-day windows of
+these log returns, standardised per feature with mean and standard
+deviation fitted on the training split only. The target is the next
+trading day's Close log return, standardised with training-split
+statistics; a predicted price, used only for reporting, is
+$\mathrm{Close}_t\exp(\hat r_{t+1})$ after inverting the
+standardisation. The split is chronological 80/20 per stock: 1,964
+training and 491 test samples per stock, with AAPL test target dates
+2023-01-19 to 2024-12-31. No shuffling or test-set tuning is used. The primary protocol is fair
+validation-based early stopping for every epoch-trained model: the last
+10\% of the 1,964-sample training portion (196 samples, targets
+2022-04-07 to 2023-01-18) is validation, the first 1,768 samples are
+sub-training, and the 491-day test set is untouched. Validation MSE in
+standardised-return space is monitored with patience 5, the best
+checkpoint is restored, and the maximum is 30 epochs. Fixed-epoch runs
+are retained only as diagnostics in the seed-variance and ablation
+analyses. Daily bars are
+close-to-close, so overnight and weekend gaps are inside the target
+return. A separate hourly experiment (Section~\ref{sec:hourly}) uses
+hourly bars and states its overnight-gap handling explicitly.
+
+\section{Method}
+\subsection{Problem formulation}
+Let $\mathbf{X}=(\mathbf{x}_{t-59},\dots,\mathbf{x}_t)$ be a window of
+standardised log returns, $\mathbf{x}\in\mathbb{R}^5$, and let
+$\tilde y_{t+1}$ be the standardised next-day Close log return. Each
+model predicts $\tilde y_{t+1}$ from $\mathbf{X}$. No price level is
+an input or a target.
+
+\subsection{PatchTST-inspired generator}
+The window is split into $N=\lfloor(60-10)/5\rfloor+1=11$ overlapping
+patches of length $P=10$ with stride $S=5$. Each patch, containing
+all five channels, is projected by one linear layer to dimension
+$d=128$; a learned positional embedding is added to the 11 patch
+tokens, so the encoder can distinguish early from late patches. A
+2-layer Transformer encoder (4 heads, feed-forward 256, dropout 0.1)
+applies multi-head self-attention,
+$\mathrm{Attention}(Q,K,V)=\mathrm{softmax}(QK^\top/\sqrt{d_k})V$,
+followed by mean pooling, LayerNorm and a linear head producing one
+scalar. Two differences from canonical PatchTST
+\cite{nie2023patchtst} are stated plainly: patches mix channels
+instead of treating each channel independently with shared weights,
+and the main model uses no RevIN. It is therefore called
+PatchTST-inspired throughout. Figure~\ref{fig:arch} shows the
+architecture with inputs and outputs in standardised log-return
+space.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{ArchDiagram.png}
+\caption{PatchTST-inspired GAN. Inputs are 60-day windows of standardised OHLCV log returns; the output is the predicted next-day Close log return. The discriminator receives a real/generated standardized return scalar and does not see the input window.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Modified attentive TCN-GAN control}
+The control generator is a dilated causal TCN (kernel 3, 64 channels,
+dilations 1, 2, 4, 8, 16, ReLU, dropout 0.1) with attention pooling
+over time, LayerNorm and a linear head. It is a modified version of
+the ATCGAN generator of Liu et al. \cite{liu2025atcgan}: the
+discriminator and training objective below are ours, shared with the
+PatchTST-inspired model, so the comparison isolates the generator.
+It is called the modified TCN-GAN throughout.
+
+\subsection{Discriminator and objective}
+The discriminator is an unconditional MLP ($1\to64\to1$, LeakyReLU
+0.2, sigmoid). It receives one scalar, either the real or the
+predicted standardised next-day Close log return, and outputs the
+probability that it is real. It never sees the input window, so it
+can only judge whether a return value looks plausible marginally,
+not whether it is plausible given the past 60 days; this is a real
+limitation of the design, tested in Section~\ref{sec:ablations} with
+a conditional discriminator \cite{mirza2014conditional}. The
+generator loss is
+$\mathcal{L}_G=\mathcal{L}_{\mathrm{adv}}+\lambda\,\mathrm{MSE}$
+with $\lambda=1.0$, both terms computed in standardised-return
+space. Both GANs use Adam (learning rate $10^{-4}$ for generator and
+discriminator), batch size 32 and 30 epochs on CPU.
+
+\subsection{Baselines}
+Persistence predicts a zero return. Linear ridge ($\alpha=1.0$) is fitted on the sub-training portion. XGBoost (300 trees maximum, depth 4, learning rate 0.05, subsample 0.9, column subsample 0.5) uses validation early stopping with 20 rounds. The LSTM regressor (hidden size 64, Adam $10^{-3}$, batch 32, MSE loss) uses the same validation split, patience 5 and best-checkpoint restoration. Ridge, XGBoost and LSTM use the flattened or sequential $60\times5$ standardised log-return window as appropriate. MSE-only controls train each GAN generator as a plain regressor under the same early-stopping protocol, with the adversarial term removed.
+
+\section{Experimental Setup}
+Table~\ref{tab:hyper} lists all settings. Primary AAPL results use seeds 42, 1, 7, 3 and 99 for both GANs, the inspired model, XGBoost, LSTM and MSE-only controls; ridge is deterministic. The 25-stock inspired-model run uses seed 42 only because of CPU cost. Metrics are price MAE/RMSE in USD, return MAE, and directional accuracy (DA). Persistence has no DA; the always-up baseline is reported wherever DA is interpreted. Primary significance inference is per-seed Diebold--Mariano testing \cite{diebold1995dm} on daily absolute return-error differentials, with Newey--West HAC variance (lag 5), the Harvey--Leybourne--Newbold correction, and Benjamini--Hochberg $q$-values within each five-seed comparison family. Seed-averaged DM tests are not used as primary inference because they hide seed variance. For the 25-stock run, errors are averaged across stocks within each test date (491 dates), not pooled as 12,275 independent stock-days. Experiments ran on CPU with Python 3.12.3, PyTorch 2.14.1, scikit-learn 1.9.1, XGBoost 3.5.0, SciPy 1.18.1 and yfinance 1.8.0.
+
+\begin{table*}[!t]
+\centering
+\caption{Hyperparameters. Daily experiment; the hourly experiment
+changes bar frequency, horizons, epochs (fixed 20, no early stopping), seeds (42/1/7) and keeps $\lambda=1.0$.}
+\label{tab:hyper}
+\footnotesize
+\begin{tabular}{@{}p{0.24\textwidth}p{0.72\textwidth}@{}}
+\toprule
+Model & Settings \\
+\midrule
+Persistence & Predicted return 0. No parameters. \\
+Linear (ridge) & Ridge $\alpha=1.0$ on flattened $60\times5$ standardised log returns. \\
+XGBoost & 300 trees maximum, max depth 4, learning rate 0.05, subsample 0.9, colsample 0.5, validation early stopping (20 rounds), five seeds; best iterations 7/45/41/52/75 for seeds 42/1/7/3/99. \\
+LSTM & One LSTM layer, hidden 64, linear head. Adam $10^{-3}$, batch 32, MSE, validation early stopping, five seeds; best epochs 6/8/8/6/8. \\
+PatchTST-inspired generator & Patch 10, stride 5, 11 tokens, channels mixed in projection, learned positional embedding, 2 Transformer layers, 4 heads, $d=128$, feed-forward 256, dropout 0.1, mean pooling, LayerNorm, linear head. No RevIN in main model. \\
+Modified TCN generator & Dilated causal convolutions, kernel 3, 64 channels, dilations 1--16, ReLU, dropout 0.1, attention pooling, LayerNorm, linear head. \\
+Discriminator (both GANs) & Unconditional MLP $1\to64\to1$, LeakyReLU 0.2, sigmoid, on one standardised return scalar. \\
+GAN training & Adam $10^{-4}$ (both networks), batch 32, maximum 30 epochs, $\mathcal{L}_{\mathrm{adv}}+1.0\cdot\mathrm{MSE}$, validation early stopping patience 5. Best epochs: TCN 4/6/18/5/3; faithful 4/7/5/4/1; inspired 4/11/6/5/1. \\
+MSE-only controls & Same generators, seeds, validation protocol and $10^{-4}$ learning rate; adversarial term and discriminator removed. Best epochs: TCN-MSE 3/3/11/3/8; faithful-MSE 6/1/6/1/2. \\
+Common & Look-back 60, chronological split, sub-train 1,768, validation 196, test 491, train-portion standardisation, CPU. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Results}
+\subsection{AAPL daily: fair early-stopping protocol}
+Table~\ref{tab:results} gives per-seed AAPL results and Table~\ref{tab:baselines} summarises the fair-protocol comparison. No GAN beats persistence (1.883 USD). XGBoost (1.887 USD) and LSTM (1.891 USD) are $\approx$ persistence on point estimate and beat both GANs on point estimate; DM tests of XGBoost/LSTM against persistence were not run, so no significance claim is made for that comparison (``tie'' in Table~\ref{tab:baselines} means point-estimate proximity only). The modified TCN-GAN beats ridge only and ties XGBoost and LSTM under the fair protocol. Figure~\ref{fig:bar} shows mean price MAE in USD.
+
+\begin{table*}[!t]\centering
+\caption{AAPL per-seed test performance, 491 days, fair early-stopping protocol. Price MAE/RMSE are in USD.}
+\label{tab:results}\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}\toprule
+Model & Seed 42 & Seed 1 & Seed 7 & Seed 3 & Seed 99\\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Price MAE (USD)}}\\
+Modified TCN-GAN &1.904&1.911&1.932&1.906&1.903\\
+Faithful PatchTST-GAN &1.891&1.921&1.916&1.923&1.900\\
+PatchTST-inspired GAN &1.935&2.150&1.978&2.020&1.896\\
+\multicolumn{6}{@{}l}{\emph{Price RMSE (USD)}}\\
+Modified TCN-GAN &2.555&2.562&2.581&2.557&2.553\\
+Faithful PatchTST-GAN &2.567&2.575&2.574&2.584&2.573\\
+PatchTST-inspired GAN &2.598&2.800&2.641&2.680&2.567\\
+\multicolumn{6}{@{}l}{\emph{Directional accuracy (\%)}}\\
+Modified TCN-GAN &45.42&44.40&45.01&44.20&43.58\\
+Faithful PatchTST-GAN &53.56&50.51&50.51&52.95&52.75\\
+PatchTST-inspired GAN &46.23&45.42&47.66&44.81&53.16\\
+\bottomrule\end{tabular}}
+\end{table*}
+
+\begin{table}[!t]\centering
+\caption{Fair-protocol AAPL summary. MAE in USD; five seeds except persistence and ridge. DM counts are significant seeds after BH correction.}
+\label{tab:baselines}\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}\toprule
+Model&MAE (USD)&DA (\%)&DM vs pers.&DM vs TCN\\
+\midrule
+Persistence&1.883&--&--&--\\
+Ridge&2.160&48.27&--&TCN better 5/5\\
+XGBoost&1.887$\pm$0.010&54.42&$\approx$ (point est.)&tie 0/5\\
+LSTM&1.891$\pm$0.011&50.96&$\approx$ (point est.)&tie 0/5\\
+Modified TCN-GAN&1.911$\pm$0.012&44.52&worse 5/5&--\\
+Faithful PatchTST-GAN&1.910$\pm$0.014&52.06&worse point 5/5, sig. 0/5&tie 0/5\\
+Inspired GAN&1.996$\pm$0.098&47.45&worse sig. 4/5&--\\
+\bottomrule\end{tabular}}
+\end{table}
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{results_barchart_revised.png}
+\caption{AAPL test price MAE (USD) by model under the fair protocol. Lower is better.}
+\label{fig:bar}\end{figure}
+
+Prediction spread is diagnostic. Actual AAPL test returns have SD 0.01340. Mean prediction SD is 0.00037 for the modified TCN-GAN, with only 0--3.9\% positive predictions, 0.00225 for the faithful model and 0.00319 for the inspired model. The TCN-GAN is therefore close to a constant negative predictor, while the faithful model varies more but without directional skill relative to always-up.
+
+\subsection{Per-seed significance}
+Table~\ref{tab:perseddm} is the primary inference. Positive DM means the first model has larger absolute return error. The modified TCN-GAN is significantly worse than persistence at every seed. The faithful model is worse on point estimate at every seed but not significantly worse after BH correction. Faithful versus TCN is tied at every seed. The inspired model is significantly worse than persistence at four of five seeds.
+
+\begin{table*}[!t]\centering
+\caption{Per-seed Diebold--Mariano tests, Newey--West HAC lag 5, HLN correction. Entries are DM ($p$; BH $q$ within each five-seed family).}
+\label{tab:perseddm}\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}\toprule
+Comparison&42&1&7&3&99\\
+\midrule
+TCN $-$ persistence&2.10 (.036;.036)&2.74 (.006;.011)&3.31 (.001;.005)&2.51 (.013;.016)&2.78 (.006;.011)\\
+Faithful $-$ persistence&0.37 (.712;.712)&2.28 (.023;.117)&1.65 (.099;.164)&1.70 (.090;.164)&0.84 (.400;.500)\\
+Faithful $-$ TCN&$-0.47$ (.636;.810)&0.57 (.571;.810)&$-0.46$ (.648;.810)&0.58 (.559;.810)&$-0.14$ (.890;.890)\\
+Inspired $-$ persistence&2.35 (.019;.024)&6.06 ($<10^{-4}$;$<10^{-4}$)&3.49 (.001;.001)&4.70 ($<10^{-4}$;$<10^{-4}$)&0.58 (.561;.561)\\
+\bottomrule\end{tabular}}
+\end{table*}
+
+\subsection{Directional accuracy and always-up base rate}
+The AAPL test set contains 275 positive, 214 negative and 2 zero next-day Close log returns. Always-up accuracy is therefore 56.01\% (Wilson 95\% CI 51.59--60.34\%). Table~\ref{tab:da} shows that faithful DA is below this base rate and is not significantly above 50\% at any seed. At seeds 1 and 7 the faithful DA is significantly below always-up ($p=0.016$ each). No directional skill is claimed for any model tested, including XGBoost and LSTM.
+
+\begin{table*}[!t]\centering
+\caption{Directional accuracy against 50\% and the always-up base rate (56.01\%). Wilson 95\% CIs; binomial $p$-values.}
+\label{tab:da}\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}\toprule
+Seed&42&1&7&3&99\\
+\midrule
+Faithful DA (\%)&53.56&50.51&50.51&52.95&52.75\\
+Faithful Wilson CI&[49.14,57.93]&[46.10,54.91]&[46.10,54.91]&[48.53,57.33]&[48.33,57.13]\\
+$p$ vs 50\%&0.125&0.857&0.857&0.206&0.241\\
+$p$ vs always-up&0.276&0.016&0.016&0.173&0.146\\
+TCN DA (\%)&45.42&44.40&45.01&44.20&43.58\\
+\bottomrule\end{tabular}}
+\end{table*}
+
+\subsection{Seed variance}
+Table~\ref{tab:seedvar} separates dataset version and protocol. TCN-GAN seed SD was 0.022 USD over three seeds on the mislabelled series, 0.112 USD over five fixed-epoch seeds on corrected data, and 0.012 USD over five seeds with fair early stopping. Fixed-epoch GAN training is therefore seed-sensitive; early stopping stabilises it without beating persistence. The faithful model shows the same stabilisation, from SD 0.038 USD fixed-epoch to 0.014 USD early-stopped.
+
+\begin{table*}[!t]\centering
+\caption{Seed variance in AAPL price MAE (USD).}
+\label{tab:seedvar}\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llllcc@{}}\toprule
+Model&Dataset&Protocol&Seeds&Mean (USD)&SD (USD)\\
+\midrule
+TCN-GAN&mislabelled&fixed 30&42/1/7: 1.906/1.862/1.887&1.885&0.022\\
+TCN-GAN&corrected&fixed 30&42/1/7/3/99: 1.852/2.093/2.082/1.900/1.907&1.967&0.112\\
+TCN-GAN&corrected&early stopping&42/1/7/3/99: 1.904/1.911/1.932/1.906/1.903&1.911&0.012\\
+Faithful&corrected&fixed 30&42/1/7: 2.282/2.238/2.207&2.242&0.038\\
+Faithful&corrected&early stopping&42/1/7/3/99: 1.891/1.921/1.916/1.923/1.900&1.910&0.014\\
+Inspired&corrected&early stopping&42/1/7/3/99: 1.935/2.150/1.978/2.020/1.896&1.996&0.098\\
+\bottomrule\end{tabular}}
+\end{table*}
+
+\subsection{25 stocks}
+Table~\ref{tab:multi} averages return MAE across the 25 stocks for the inspired model at seed 42 only. The faithful model was not run on 25 stocks and is AAPL-only in this paper. The modified TCN-GAN beats the PatchTST-inspired GAN on
+25 of 25 stocks; the PatchTST-inspired GAN beats
+persistence on 0 of 25, and the modified TCN-GAN
+beats persistence on 7 of 25. This table uses the fixed-epoch protocol (30 epochs, no validation early stopping; XGBoost fixed 300 trees and LSTM fixed-epoch seed 42), not the fair early-stopping protocol of Tables~\ref{tab:results}--\ref{tab:baselines}, so its numbers are not directly comparable with the AAPL fair-protocol results. Per-date DM tests (errors averaged across the 25 stocks within each of 491 test dates, Newey--West HAC; \texttt{results/significance\_backtest.json}) give: inspired vs persistence mean error difference $+0.004836$, DM $=37.30$, $q<10^{-4}$; inspired vs modified TCN-GAN $+0.004724$, DM $=35.67$, $q<10^{-4}$; modified TCN-GAN vs persistence $+0.000112$, DM $=3.93$, $p=9.7\times10^{-5}$, $q=1.3\times10^{-4}$. Both GANs are therefore significantly worse than persistence on the 25-stock per-date test, and the inspired model is significantly worse than the TCN-GAN. Single-seed results on non-AAPL stocks remain a limitation.
+
+\begin{table}[!t]
+\centering
+\caption{25 stocks, seed 42, fixed-epoch protocol (not the fair early-stopping protocol of Tables II--III), return MAE averaged across stocks. Mean always-up DA across the 25 stocks is 53.38\%; DA is reported for completeness only and no directional skill is claimed.}
+\label{tab:multi}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & Stocks & Return MAE (log-return units) & DA (\%) \\
+\midrule
+Persistence & 25 & 0.0108 & -- \\
+Linear (ridge) & 25 & 0.0125 & 49.70 \\
+XGBoost & 25 & 0.0113 & 50.84 \\
+LSTM & 25 & 0.0112 & 50.65 \\
+Modified TCN-GAN & 25 & 0.0109 & 50.86 \\
+PatchTST-inspired GAN & 25 & 0.0156 & 49.06 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Ablations: why does it fail?}
+\label{sec:ablations}
+Fixed-epoch diagnostic ablations on AAPL (three seeds) rule out single-cause explanations for the inspired model: input RevIN gives MAE 3.01 USD, a conditional discriminator 2.85 USD, $\lambda=0.1$ gives 3.40 USD, and the faithful fixed-epoch variant 2.24 USD, all worse than persistence. Missing positional encoding is also not the sole cause: adding it changed inspired fixed-epoch MAE only from 2.94 to 2.93 USD. Under the fair early-stopping protocol the inspired model improves to 1.996 USD but remains significantly worse than persistence at 4/5 seeds.
+
+Table~\ref{tab:mse} gives the decisive MSE-only controls. Faithful-MSE (1.910 USD) ties faithful GAN (1.910 USD), with DM 0/5 significant, so the scalar discriminator appears inactive for the faithful model under early stopping. TCN-MSE (1.905 USD) is close to TCN-GAN (1.911 USD); DM is significant at 5/5 seeds but direction is mixed, so there is no systematic adversarial benefit or harm for the TCN under early stopping.
+
+\begin{table}[!t]\centering
+\caption{MSE-only controls under fair early stopping, five seeds. MAE in USD.}
+\label{tab:mse}\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}\toprule
+Model&MAE (USD)&DA (\%)&DM vs GAN&DM vs pers.\\
+\midrule
+TCN-MSE&1.905$\pm$0.023&45.66&sig. 5/5, mixed&worse sig. 4/5\\
+TCN-GAN&1.911$\pm$0.012&44.52&--&worse sig. 5/5\\
+Faithful-MSE&1.910$\pm$0.012&51.77&tie 0/5&sig. 0/5 BH\\
+Faithful GAN&1.910$\pm$0.014&52.06&--&sig. 0/5 BH\\
+\bottomrule\end{tabular}}
+\end{table}
+
+\begin{table}[!t]\centering
+\caption{Fixed-epoch inspired-model diagnostic ablations, AAPL, three seeds. MAE/RMSE in USD where shown.}
+\label{tab:abl}\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}\toprule
+Variant&MAE (USD)&Ret. MAE&DA (\%)\\
+\midrule
++ input RevIN&3.01$\pm$0.24&0.0160&51.46\\
++ conditional discriminator&2.85$\pm$0.11&0.0152&49.63\\
+$\lambda=0.1$&3.40$\pm$0.25&0.0181&49.76\\
+Faithful fixed-epoch&2.24$\pm$0.04&0.0120&47.39\\
+PatchTST-MSE lr $10^{-3}$&2.49$\pm$0.22&0.0132&52.95\\
+\bottomrule\end{tabular}}
+\end{table}
+
+The PatchTST-MSE lr $10^{-3}$ row (2.49 USD) is the inspired generator trained MSE-only at the higher learning rate $10^{-3}$ (fixed-epoch, three seeds); it supersedes the earlier lr $10^{-4}$ MSE-only inspired value of 2.70 USD, and still does not beat persistence. The conditional discriminator receives the scalar return plus window summary features, so it can judge plausibility given recent conditions \cite{mirza2014conditional}. The faithful variant is channel-independent with shared weights, learned positional embedding and RevIN \cite{nie2023patchtst,kim2022revin}.
+
+\subsection{Backtest}
+A long/flat strategy holding AAPL only when the PatchTST-inspired
+GAN (fixed-epoch protocol, seed 42; not the early-stopped model) predicts a positive return, over 491 test days with
+248 position changes, returns 16.4\% at 10 bps per
+change (49.2\% at 0 bps, -19.7\% at 25 bps) against 87.2\%
+for buy and hold. Costs are subtracted in log-return space on each position change and returns are compounded ($\exp(\sum r_t)-1$), so 248 changes at 10 bps remove 0.248 in cumulative log return, which accounts for the 49.2\% to 16.4\% drop. This is a sanity check with a flat cost model, not
+a trading system; the model has no demonstrated trading value.
+
+\subsection{Hourly bars}
+\label{sec:hourly}
+Hourly AAPL bars from Yahoo Finance (5,069 bars, 2024-02-01 to 2026-12-29 as cached in \texttt{data/AAPL\_1h.csv} (first usable origin 2024-02-13 after the 60-bar window), regular-session bars
+09:30--15:30 America/New\_York) test whether more samples help.
+Features are 60 hourly OHLCV log returns ending at the origin bar;
+the overnight return inside the window is past information only.
+\emph{Next hour:} target is the next bar in the same session, so no
+overnight gap is inside the target (771 test samples).
+\emph{Next day:} target is the same clock time on the next trading
+date, so the target contains exactly one overnight gap (892 test
+samples); samples from different clock times on one date overlap, so
+their errors are dependent and tests for that horizon are
+optimistic. Neural models train fixed 20 epochs (no early stopping), $\lambda=1.0$ for the GANs, seeds 42/1/7.
+Table~\ref{tab:hourly} and Figure~\ref{fig:hourly} show persistence
+is best or near-best at both horizons. Next-hour directional accuracy for the PatchTST-inspired GAN (52.10\%) is only slightly above the always-up baseline (51.23\%) while its MAE is significantly worse than persistence. At the next-day horizon its directional accuracy (54.86\%) is below the always-up baseline (55.27\%), its MAE is significantly worse than persistence, and it is not significantly different from the modified TCN-GAN, which is itself significantly worse than persistence. Directional accuracy without the always-up baseline and MAE would mislead here.
+
+\begin{table*}[!t]
+\centering
+\caption{Hourly AAPL results. GANs: mean $\pm$ std over three seeds.
+Persistence is a zero return over the same horizon.}
+\label{tab:hourly}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{3}{c}{Next hour (same session, $n=771$)} &
+  \multicolumn{3}{c}{Next day (same clock, $n=892$)} \\
+Model & MAE (USD) & Ret. MAE & DA (\%) & MAE (USD) & Ret. MAE & DA (\%) \\
+\midrule
+Persistence & 0.928 & 0.002845 & -- & 4.059 & 0.012467 & -- \\
+Linear (ridge) & 1.033 & 0.003168 & 49.16 & 4.410 & 0.013517 & 48.32 \\
+XGBoost & 0.971 & 0.002978 & 49.29 & 4.129 & 0.012671 & 52.69 \\
+LSTM & 0.961 & 0.002947 & 47.86 & 5.385 & 0.016439 & 50.45 \\
+Modified TCN-GAN & 0.945 $\pm$ 0.016 & 0.002900 & 49.76 $\pm$ 1.13 & 5.013 $\pm$ 0.187 & 0.015341 & 49.51 $\pm$ 2.33 \\
+PatchTST-inspired GAN & 1.080 $\pm$ 0.033 & 0.003300 & 52.10 $\pm$ 1.04 & 4.930 $\pm$ 0.133 & 0.015033 & 54.86 $\pm$ 1.38 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{hourly_results.png}
+\caption{Hourly return MAE by model and horizon (GAN error bars: three
+seeds). Persistence is lowest at both horizons.}
+\label{fig:hourly}
+\end{figure}
+
+\section{Discussion}
+Under one controlled pipeline and a fair validation protocol, no GAN tested beats persistence for next-day AAPL return forecasting. The faithful PatchTST-GAN ties the modified TCN-GAN on MAE, but both remain worse than persistence on point estimate, and faithful directional accuracy is below always-up. The inspired model fails more decisively. The evidence localises the problem: fixed-epoch adversarial training is seed-sensitive, early stopping stabilises MAE, and removing the adversarial term leaves faithful performance unchanged. The scalar discriminator therefore appears inactive for the faithful model and has no systematic effect for the TCN under early stopping. A 60-day OHLCV log-return window appears to carry little exploitable signal about tomorrow's return beyond persistence in this setup. This is a scoped negative result, not a claim about PatchTST or GANs in general.
+
+\section{Limitations}
+\begin{itemize}
+\item Faithful DA is below the always-up base rate; no directional skill is claimed.
+\item The faithful model is AAPL-only. It was not run on 25 stocks because of runtime; 25-stock results are the inspired model at seed 42 only.
+\item $\lambda=10$ was not rerun under the current pipeline.
+\item For the faithful model, the scalar discriminator appears inactive under early stopping; for the TCN, there is no systematic adversarial effect.
+\item The 25-stock inspired result uses a single seed, so seed uncertainty there is unmeasured.
+\item Fixed-epoch GAN training is seed-sensitive; conclusions use the fair early-stopping protocol.
+\item One chronological split per stock; no walk-forward evaluation.
+\item The discriminator is unconditional in the main models; the conditional diagnostic uses summary features, not the full window.
+\item Yahoo Finance data only; hourly history is capped and next-day hourly samples overlap.
+\item No claim is made about PatchTST or GANs in general.
+\end{itemize}
+
+\section{Conclusion}
+No GAN tested beats persistence under the fair protocol. The faithful PatchTST-GAN ties the modified TCN-GAN on MAE but does not beat persistence and has no directional skill relative to always-up. The inspired model is significantly worse. MSE-only controls show the scalar discriminator adds no systematic benefit under early stopping. The contribution is a controlled, reproducible negative result with seed-level inference and withdrawn earlier claims stated explicitly.
+
+\section{Future Work}
+\begin{itemize}
+\item Faithful model and more seeds on all 25 stocks, with walk-forward splits.
+\item A discriminator conditioned on the full window and $\lambda$ sensitivity including $\lambda=10$.
+\item Longer hourly history and exogenous features.
+\end{itemize}
+
+\section*{Data and Code Availability}
+Repository: \url{https://github.com/summaira-muzaffar/stockwise}. Commit hash: \texttt{<PENDING: will be set after push>}. Zenodo DOI: \texttt{<PENDING: Zenodo DOI>} (Zenodo archive pending). The repository README is the manifest mapping every table and figure to its result file and run command. It records environment versions, seeds 42/1/7/3/99, CPU hardware, runtimes, prediction files, epoch logs and result CSVs. Overleaf compile pending user verification.
+
+\appendix
+\section{Version History and Withdrawn Claims}
+\label{app:history}
+Earlier iterations used different pipelines and their numbers are not comparable. (1) Price levels with MinMax scaling and $\lambda=10$ saturated below the test range. (2) MinMax-scaled inputs and return target with $\lambda=10$ gave three-seed AAPL price MAE 2.17 USD; this version was not retained because standardised log returns are closer to stationary, train-only scaling cannot saturate outside the training range, $\lambda=1.0$ keeps loss terms comparable, and choosing by test MAE would be test-set selection. (3) Log-return inputs and target without positional embedding gave inspired MAE 2.94 USD; adding positional encoding gave 2.93 USD fixed-epoch. The MSE-only inspired value at lr $10^{-4}$ was 2.70 USD, superseded by 2.49 USD at lr $10^{-3}$ in the ablation table. The faithful fixed-epoch variant gave 2.24 USD. Under fair early stopping, inspired MAE is 1.996 USD, faithful 1.910 USD and modified TCN-GAN 1.911 USD.
+
+The earlier modified TCN-GAN value of 1.88 USD, described as matching persistence, is withdrawn. It used a cached AAPL series with mislabelled business-day dates and missing final 2024-12-31 bar, over seeds 42/1/7 (mean 1.885 USD, SD 0.022 USD). With the corrected series, fixed-epoch five-seed TCN-GAN MAE is 1.967 USD (SD 0.112 USD), and fair early-stopping five-seed MAE is 1.911 USD (SD 0.012 USD). The test return distribution is virtually unchanged and persistence moves only from 1.881 to 1.883 USD, so the shift is attributed to GAN seed stochasticity after the one-sample data correction, not a harder test set.
+
+An exploratory inspired-model checkpoint-selection result of 1.96 USD is excluded: it used an asymmetric protocol, was not the faithful model, and faithful plus that protocol was never run. The former pooled/seed-averaged significance table has been replaced by per-seed AAPL inference. Pooled stock-day $p$-values and seed-averaged DM inference have been replaced by per-date and per-seed DM tests with Newey--West HAC variance, HLN correction and Benjamini--Hochberg correction. Withdrawn claims are: TCN-GAN matches persistence; TCN-GAN beats XGBoost and LSTM; any directional-skill claim; and any claim that early stopping closes the gap to persistence.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
