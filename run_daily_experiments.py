@@ -6,7 +6,11 @@ Open/High/Low/Close/Volume, standardised with train-only statistics,
 target = next-day Close log return (standardised, train only).
 Horizon: next trading day. Daily bars, so overnight/weekend gaps are
 inside the close-to-close return; no intraday data is used.
-Models: persistence, ridge, XGBoost, LSTM, PatchTST-GAN, TCN-GAN.
+Models: persistence, ridge, XGBoost, LSTM, PatchTST-GAN, TCN-GAN,
+plus MSE-only ablations PatchTST-MSE and TCN-MSE (same generators,
+same seeds/epochs/lr as the GAN generators, no discriminator and no
+adversarial loss) to isolate the effect of adversarial training.
+PatchTST generator includes a learned positional embedding.
 GAN seeds: AAPL 42/1/7, the other 24 stocks seed 42; baselines on all 25.
 Significance: every AAPL model/seed vs persistence; PatchTST-GAN vs
 TCN-GAN per AAPL seed, pooled over AAPL seeds, and pooled over the
@@ -32,8 +36,8 @@ from scipy import stats
 
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
 DATA = os.path.join(HERE, "data"); os.makedirs(DATA, exist_ok=True)
-RESULTS = os.path.join(HERE, "results"); os.makedirs(RESULTS, exist_ok=True)
-PREDICTIONS = os.path.join(HERE, "predictions"); os.makedirs(PREDICTIONS, exist_ok=True)
+RESULTS = os.environ.get("RESULTS_DIR", os.path.join(HERE, "results")); os.makedirs(RESULTS, exist_ok=True)
+PREDICTIONS = os.environ.get("PRED_DIR", os.path.join(HERE, "predictions")); os.makedirs(PREDICTIONS, exist_ok=True)
 LOOKBACK, LAMBDA = 60, 1.0
 EPOCHS = int(os.environ.get("EPOCHS", "30"))
 TICKERS = ["AAPL","MSFT","GOOGL","AMZN","META","NVDA","JPM","BAC","V","MA",
@@ -87,19 +91,22 @@ class DS(Dataset):
     def __getitem__(s,i): return s.X[i], s.y[i]
 
 class PatchGen(nn.Module):
-    """As in run_improved.py: patches mix all 5 channels in one Linear,
-    NO positional encoding, NO per-series instance norm (differs from
-    canonical PatchTST channel-independence + RevIN)."""
+    """Patches mix all 5 channels in one Linear, with a learned
+    positional embedding added to the patch tokens. No per-series
+    instance norm (differs from canonical PatchTST
+    channel-independence + RevIN)."""
     def __init__(s, patch=10, stride=5, d=128, heads=4, layers=2, feats=5):
         super().__init__(); s.patch, s.stride = patch, stride
         s.proj = nn.Linear(patch*feats, d)
+        s.pos = nn.Parameter(torch.zeros(1, (60-patch)//stride+1, d))
+        nn.init.normal_(s.pos, std=0.02)
         s.enc = nn.TransformerEncoder(nn.TransformerEncoderLayer(
             d_model=d, nhead=heads, dim_feedforward=256, dropout=0.1,
             batch_first=True), num_layers=layers)
         s.head = nn.Sequential(nn.LayerNorm(d), nn.Linear(d,1))
     def forward(s,x):
         p = x.unfold(1, s.patch, s.stride).contiguous().view(x.size(0),-1,s.patch*x.size(2))
-        return s.head(s.enc(s.proj(p)).mean(dim=1))
+        return s.head(s.enc(s.proj(p) + s.pos).mean(dim=1))
 
 class TCNGen(nn.Module):
     """Attentive TCN generator in the SAME pipeline: dilated causal
@@ -148,9 +155,9 @@ def train_gan(gen, Xtr, ytr, seed):
             go.zero_grad(); gloss.backward(); go.step()
     return gen
 
-def train_reg(model, Xtr, ytr, seed):
+def train_reg(model, Xtr, ytr, seed, lr=1e-3):
     torch.manual_seed(seed); np.random.seed(seed)
-    opt = optim.Adam(model.parameters(), lr=1e-3); mse = nn.MSELoss()
+    opt = optim.Adam(model.parameters(), lr=lr); mse = nn.MSELoss()
     loader = DataLoader(DS(Xtr,ytr), batch_size=32, shuffle=True)
     model.train()
     for _ in range(EPOCHS):
@@ -204,6 +211,10 @@ def run_ticker(ticker, seeds_gan=(42,), do_gan=True):
         for seed in seeds_gan:
             torch.manual_seed(seed); add("PatchTST-GAN", predict(train_gan(PatchGen(), Xtr, ytr, seed), Xte), seed)
             torch.manual_seed(seed); add("TCN-GAN", predict(train_gan(TCNGen(), Xtr, ytr, seed), Xte), seed)
+            # MSE-only ablation: identical generator/seed/epochs, lr matched
+            # to the GAN generator (1e-4), adversarial term removed.
+            torch.manual_seed(seed); add("PatchTST-MSE", predict(train_reg(PatchGen(), Xtr, ytr, seed, lr=1e-4), Xte), seed)
+            torch.manual_seed(seed); add("TCN-MSE", predict(train_reg(TCNGen(), Xtr, ytr, seed, lr=1e-4), Xte), seed)
     return rows, preds, dict(actual=actual[split:], last=last[split:], split=split)
 
 def _paired(err_a, err_b):

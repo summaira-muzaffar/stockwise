@@ -38,7 +38,7 @@ RESULTS = os.path.join(HERE, "results"); os.makedirs(RESULTS, exist_ok=True)
 PREDICTIONS = os.path.join(HERE, "predictions"); os.makedirs(PREDICTIONS, exist_ok=True)
 LOOKBACK = 60
 EPOCHS = int(os.environ.get("EPOCHS", "20"))  # 20 hourly epochs > daily gradient steps (larger train set)
-torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "4")))
+torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "1")))
 LAMBDA = 1.0
 TICKER = "AAPL"
 
@@ -109,18 +109,21 @@ class DS(Dataset):
     def __getitem__(s, i): return s.X[i], s.y[i]
 
 class PatchGen(nn.Module):
-    """Same as daily paper: patches mix all 5 channels, no positional
-    encoding, no instance norm (PatchTST-inspired, not canonical)."""
+    """Same as daily paper: patches mix all 5 channels, learned
+    positional embedding on patch tokens, no instance norm
+    (PatchTST-inspired, not canonical)."""
     def __init__(s, patch=10, stride=5, d=128, heads=4, layers=2, feats=5):
         super().__init__(); s.patch, s.stride = patch, stride
         s.proj = nn.Linear(patch * feats, d)
+        s.pos = nn.Parameter(torch.zeros(1, (60 - patch) // stride + 1, d))
+        nn.init.normal_(s.pos, std=0.02)
         s.enc = nn.TransformerEncoder(nn.TransformerEncoderLayer(
             d_model=d, nhead=heads, dim_feedforward=256, dropout=0.1,
             batch_first=True), num_layers=layers)
         s.head = nn.Sequential(nn.LayerNorm(d), nn.Linear(d, 1))
     def forward(s, x):
         p = x.unfold(1, s.patch, s.stride).contiguous().view(x.size(0), -1, s.patch * x.size(2))
-        return s.head(s.enc(s.proj(p)).mean(dim=1))
+        return s.head(s.enc(s.proj(p) + s.pos).mean(dim=1))
 
 class TCNGen(nn.Module):
     def __init__(s, feats=5, ch=64):
