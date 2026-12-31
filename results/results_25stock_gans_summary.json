@@ -1,14 +1,38 @@
 {
+  "LSTM": {
+    "mae_ret_mean": 0.011209206444450448,
+    "mae_ret_std": 0.0038898729179874894,
+    "da_mean": 50.647657841140536,
+    "n_stocks": 25
+  },
+  "LinearRidge": {
+    "mae_ret_mean": 0.012512910160753184,
+    "mae_ret_std": 0.00402010709403841,
+    "da_mean": 49.70264765784114,
+    "n_stocks": 25
+  },
   "PatchTST-GAN": {
-    "mae_ret_mean": 0.015557993131891434,
-    "mae_ret_std_across_stocks": 0.005117289023259321,
-    "da_mean": 48.56211812627291,
+    "mae_ret_mean": 0.015626480753284516,
+    "mae_ret_std": 0.004866382350502731,
+    "da_mean": 49.05906313645622,
+    "n_stocks": 25
+  },
+  "Persistence": {
+    "mae_ret_mean": 0.010790597382714031,
+    "mae_ret_std": 0.0037029501310748094,
+    "da_mean": NaN,
     "n_stocks": 25
   },
   "TCN-GAN": {
-    "mae_ret_mean": 0.01091529745941361,
-    "mae_ret_std_across_stocks": 0.0036771167999833636,
-    "da_mean": 50.60692464358451,
+    "mae_ret_mean": 0.01090290972979291,
+    "mae_ret_std": 0.0036801548859582227,
+    "da_mean": 50.85947046843177,
+    "n_stocks": 25
+  },
+  "XGBoost": {
+    "mae_ret_mean": 0.011288938454759874,
+    "mae_ret_std": 0.003880069234971446,
+    "da_mean": 50.835030549898164,
     "n_stocks": 25
   }
 }
