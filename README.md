@@ -1,124 +1,163 @@
-# Stockwise: Stock Price Prediction with PatchTST-GAN
+# Stockwise: PatchTST-GAN vs TCN-GAN for stock return forecasting
 
-By Summaira Muzaffar.
+Code and results for the Stockwise experiments:
+<https://github.com/summaira-muzaffar/stockwise>
 
-## What it does
+**Honest headline result: the proposed PatchTST-GAN does not work.**
+In one identical pipeline it is significantly worse than naive
+persistence (predicting a zero return) and worse than the TCN-GAN it
+was meant to improve, on daily AAPL, across 25 stocks, and on hourly
+AAPL at both horizons tested. The TCN-GAN roughly matches persistence
+but does not beat it. This repository reports that negative result in
+full; no improvement claim is made.
 
-Stockwise predicts the next day price move of Apple stock (AAPL).
+## What is compared
 
-- It uses a PatchTST-GAN model.
-- PatchTST is a transformer model that reads a time series in patches.
-- A GAN is two models that train against each other: one makes predictions, the other judges them.
-- It replaces the convolution based generator of the Attentive TCN-GAN method with a transformer based PatchTST generator.
-- Everything else stays the same: same data, same cleaning steps, same training plan.
-- That makes the comparison a single controlled change.
+Every model uses the same pipeline: 60-step windows of log returns of
+Open/High/Low/Close/Volume, standardised with train-only statistics,
+chronological 80/20 split, target = next-step Close log return
+(standardised with train-only statistics).
 
-Preprint: [Enhancing Stock Price Prediction Using a Transformer-Based Generative Adversarial Network (PatchTST-GAN), Zenodo, 2026](https://doi.org/10.5281/zenodo.24922234). DOI: 10.5281/zenodo.24922234 (also on [SSRN](https://ssrn.com/abstract=7779758)).
+- Persistence (zero return; directional accuracy not defined)
+- Linear ridge regression
+- XGBoost
+- LSTM regressor
+- PatchTST-GAN (PatchTST-style generator + adversarial loss)
+- TCN-GAN (attentive dilated-TCN generator + same adversarial loss)
 
-## How it works
+Note on the generator: patches mix all 5 channels in one linear
+projection, with no positional encoding and no per-series instance
+normalisation. It is PatchTST-inspired, not canonical PatchTST
+(channel independence + RevIN).
 
-![Architecture](architecture.svg)
+## Daily experiment
 
-- Daily Apple (AAPL) prices come from Yahoo Finance, 2015 to 2024.
-- Prices become log returns, the day to day change on a log scale.
-- Each input is the past 60 trading days in one window.
-- The PatchTST generator reads the window in patches and predicts the next day log return.
-- The discriminator judges real against predicted values, and that check helps the generator improve.
-- Training in run_improved.py runs three seeds, 42, 1 and 7, and the best result, seed 42, is saved in predictions_improved.csv.
-- The predictions are then compared with persistence, which simply repeats yesterday's price.
+- Data: Yahoo Finance daily bars via `yfinance`, 2015-01-01 to
+  2025-01-01, auto-adjusted, downloaded into a `data/` cache.
+  No API key is needed.
+- Horizon: next trading day (close-to-close; overnight/weekend gaps
+  are inside the return).
+- 25 tickers: AAPL, MSFT, GOOGL, AMZN, META, NVDA, JPM, BAC, V, MA,
+  UNH, JNJ, PG, HD, XOM, CVX, WMT, DIS, NFLX, CRM, ADBE, PEP, KO,
+  MRK, COST.
+- GAN seeds: AAPL 42, 1, 7; the other 24 stocks seed 42.
+  Baselines (persistence, ridge, XGBoost, LSTM) run on all 25.
+- Significance: paired t-test and Wilcoxon signed-rank on absolute
+  return errors, every AAPL model/seed vs persistence; PatchTST-GAN
+  vs TCN-GAN per AAPL seed, pooled over AAPL seeds, and pooled over
+  the 25 stocks at seed 42 (also each GAN vs persistence pooled).
+- Backtest: AAPL PatchTST-GAN seed 42, long/flat on the sign of the
+  predicted return, 10 bps cost per position change.
 
-  ## The honest result, first
+AAPL daily test set (491 days), price MAE: persistence 1.8807,
+ridge 2.1473, XGBoost 1.9481, LSTM 2.0193, TCN-GAN 1.8847 ± 0.0221
+(3 seeds), PatchTST-GAN 2.9430 ± 0.2502 (3 seeds). PatchTST-GAN is
+worse than persistence at every seed (Wilcoxon p < 1e-21); TCN-GAN
+is statistically indistinguishable from persistence. The backtest
+loses money: -14.7% total vs +87.5% buy-and-hold, Sharpe -0.66 vs
+1.52, 258 position changes.
 
-The model does not beat a simple persistence forecast.
+**Data caveat:** the paper's AAPL numbers were computed from a cached
+local AAPL series. This script downloads AAPL from Yahoo Finance like
+every other ticker, so a fresh download may differ slightly
+(adjustments/revisions) and rerun AAPL numbers may differ a little
+from the paper and from the committed CSVs.
 
-- Persistence means predicting that tomorrow's price is the same as today's price.
-- The model's directional accuracy is below random guessing.
-- This is reported openly here, because it is the finding.
-- The model should not be used on its own for trading decisions.
+## Hourly experiment
 
-## Results
+- Data: Yahoo Finance hourly bars, `period="730d"` (Yahoo's hourly
+  limit), AAPL, regular-session bars. No Alpaca account/key is used.
+- Features: 60 hourly bars ending at the origin bar. The overnight
+  return inside the feature window is past information only.
+- Horizons: `next_hour` (next bar in the same session; last-bar
+  origins excluded, so no overnight gap in the target) and
+  `next_day` (same clock time on the next trading date; exactly one
+  overnight gap in the target; missing same-clock bars excluded).
+  Excluded origins are counted in the metadata JSON.
+- GAN seeds 42, 1, 7; 20 epochs (larger train set than daily).
 
-Test set: 491 days, in date order, seed 42.
+Hourly result: persistence is again best at both horizons
+(next-hour return MAE 0.002845, next-day 0.012467). PatchTST-GAN is
+significantly worse than persistence at every seed and horizon;
+TCN-GAN is close to persistence next-hour and worse next-day.
+Next-day hourly samples overlap across clock times, so those
+significance values are optimistic.
 
-| Model | Price MAE | Price RMSE | Directional accuracy |
-|---|---|---|---|
-| PatchTST-GAN, seed 42 | 2.95 | 3.77 | 45.82% |
-| Persistence (yesterday's price) | 1.88 | 2.54 | n/a |
-
-Mean over three seeds (42, 1, 7):
-
-- MAE 2.99, plus or minus 0.15.
-- RMSE 3.77, plus or minus 0.16.
-- Directional accuracy 46.37%.
-
-More detail, seed 42:
-
-- High volatility days: MAE 4.63.
-- Low volatility days: MAE 2.39.
-- Directional accuracy means the share of test days where the sign of the predicted move matches the sign of the actual move.
-
-One more comparison:
-
-- The model has lower error than the values reported for the Attentive TCN-GAN baseline (MAE 5.16, RMSE 7.69).
-- But the baseline code was not available to re-run.
-- So that comparison uses reported values, not a same run comparison.
-
-## Data
-
-- Apple (AAPL) daily data from Yahoo Finance, 1 January 2015 to 31 December 2024.
-- Fields: Open, High, Low, Close, Volume.
-- The model predicts the next day log return of Close.
-- A log return is the change in price measured on a log scale.
-- Inputs: the 60 day window of log returns of all five series.
-- Values are standardised with a z-score fit on the training split only.
-- A z-score rescales values so they have mean 0 and spread 1.
-- Split is in date order: 80% train, 20% test.
-- That gives 1,963 train samples and 491 test samples.
-- No test data is used in training.
-- The scalers are fit on training data only.
-
-## Model
-
-- PatchTST generator: patch length 10, stride 5, d_model 128, 4 attention heads, 2 transformer layers, dim_feedforward 256, dropout 0.1.
-- Discriminator: Linear(1, 64), LeakyReLU(0.2), Linear(64, 1), Sigmoid.
-- Generator loss is the adversarial loss plus lambda times MSE, with lambda 1.0.
-- MSE is mean squared error, the average squared gap between prediction and truth.
-- Adam optimiser, learning rate 1e-4, batch size 32, 30 epochs.
-- Training runs once per seed, on the training split only, on CPU.
-
-## How to run it
-
-Install the dependencies:
+## How to run
 
 ```bash
 pip install -r requirements.txt
+
+# Daily: all 25 stocks (CPU-heavy; downloads data into data/ first)
+python run_daily_experiments.py
+
+# Hourly: AAPL next-hour and next-day
+python run_hourly_experiments.py
 ```
 
-Then run the experiment:
+Smoke tests (1 epoch, subset) before a full run:
 
 ```bash
-python run_improved.py
+EPOCHS=1 TICKERS=AAPL python run_daily_experiments.py
+EPOCHS=1 HORIZONS=next_hour python run_hourly_experiments.py
 ```
 
-What it does:
+`stockwise_experiment.ipynb` is a small CPU smoke-test notebook: it
+imports the daily script's models, trains each neural model for one
+epoch on a tiny synthetic subset, and checks the pipeline shapes. It
+does **not** run the full experiments, and its outputs are only that
+smoke test, not paper results.
 
-- Downloads AAPL data with yfinance.
-- Trains three seeds (42, 1, 7).
-- Prints the per seed and mean results.
-- Writes `predictions_improved.csv` for seed 42.
+## Outputs
 
-The full run trains 3 seeds times 30 epochs, and takes a while on CPU.
+Committed results (from the runs behind the paper):
 
-`stockwise_improved_experiment.ipynb` is the same experiment as a notebook.
+- `results/results_daily_all.csv` - per ticker/model/seed daily
+  metrics: baselines and both GANs (seed 42) on all 25 stocks, plus
+  AAPL GANs at seeds 1 and 7. 154 rows.
+- `results/results_25stock_gans.csv`,
+  `results/results_25stock_gans_summary.json` - both GANs on 25 stocks:
+  PatchTST-GAN return MAE 0.0156, DA 48.56%; TCN-GAN 0.0109, DA 50.61%;
+  persistence 0.0108. TCN-GAN beats PatchTST-GAN on 25/25 stocks.
+- `results/results_daily_summary.csv` - mean/std/count by model.
+- `results/significance_backtest.json` - significance tests for all
+  AAPL GAN seeds vs persistence, PatchTST-GAN vs TCN-GAN per seed,
+  pooled 25-stock tests, backtest, and test-half metrics.
+- `results/results_hourly_all.csv` - hourly metrics, both horizons,
+  with paired t / Wilcoxon p-values vs persistence.
+- `results/results_hourly_next_hour.csv`,
+  `results/results_hourly_next_day.csv`, `results/meta_hourly.json`.
+- `predictions/predictions_daily_aapl.csv` - AAPL test predictions,
+  all models and GAN seeds.
+- `predictions/predictions_25stock_gans.csv` - both GANs' test
+  predictions on all 25 stocks (12,275 stock-days).
+- `predictions/predictions_hourly_next_hour.csv`,
+  `predictions/predictions_hourly_next_day.csv` - hourly test
+  predictions with origin timestamps.
 
-## Files
+A full daily rerun also writes
+`predictions/predictions_daily_all_tickers.csv`.
 
-| File | Job |
+## Hyperparameters
+
+Shared: lookback 60, batch size 32, chronological 80/20 split,
+train-only standardisation, target = next-step Close log return.
+
+| Component | Setting |
 |---|---|
-| `run_improved.py` | The experiment script, the improved model |
-| `stockwise_improved_experiment.ipynb` | The same experiment as a notebook |
-| `predictions_improved.csv` | Seed 42 test predictions, 491 rows (actual and predicted price, actual and predicted log return) |
+| PatchTST-GAN generator | patch 10, stride 5, d_model 128, 4 heads, 2 encoder layers, feedforward 256, dropout 0.1, mean pooling |
+| TCN-GAN generator | dilated causal convs, kernel 3, dilations 1/2/4/8/16, 64 channels, dropout 0.1, attention pooling |
+| Discriminator (both GANs) | MLP 1 -> 64 -> 1, LeakyReLU 0.2, sigmoid |
+| GAN loss | BCE adversarial + 1.0 * MSE; Adam lr 1e-4 (generator and discriminator) |
+| LSTM | hidden 64, Adam lr 1e-3, MSE |
+| Ridge | alpha 1.0, flattened 60x5 window |
+| XGBoost | 300 trees, max depth 4, lr 0.05, subsample 0.9, colsample 0.5, seed 42 |
+| Epochs | daily 30, hourly 20 (`EPOCHS` env var overrides) |
+| Seeds | GANs AAPL/hourly 42, 1, 7; other daily stocks 42; LSTM 42 |
 
-## License
+## Limitations
 
-MIT. See LICENSE.
+- One chronological split, no walk-forward evaluation.
+- Daily GANs beyond AAPL use a single seed.
+- Yahoo Finance data only; hourly history is capped at 730 days.
+- No transaction-cost model beyond the flat 10 bps backtest cost.
